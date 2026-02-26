@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>送付枚数計算</title>
+
+<style>
+body{
+  margin:0;
+  background:#000;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color:#fff;
+}
+.container{
+  max-width:480px;
+  margin:0 auto;
+  padding:20px 15px 40px;
+}
+.title{
+  text-align:center;
+  font-size:22px;
+  font-weight:900;
+  margin-bottom:20px;
+}
+.card{
+  background:#fff;
+  color:#000;
+  border-radius:12px;
+  padding:15px;
+  margin-bottom:18px;
+}
+.label{
+  font-weight:800;
+  margin-bottom:6px;
+}
+input{
+  width:100%;
+  font-size:22px;
+  padding:12px;
+  border-radius:8px;
+  border:1px solid #ccc;
+  box-sizing:border-box;
+}
+.result{
+  background:#f4cccc;
+  color:#000;
+  text-align:center;
+  padding:18px 10px;
+  border-radius:12px;
+  margin-top:18px;
+}
+.resultTitle{
+  font-size:14px;
+  font-weight:800;
+  opacity:0.75;
+  margin-bottom:6px;
+}
+.resultValue{
+  font-size:30px;
+  font-weight:900;
+  line-height:1.2;
+  word-break:break-word;
+}
+.linkBtn{
+  display:block;
+  background:#fff2cc;
+  color:#0044cc;
+  text-align:center;
+  padding:14px;
+  margin-bottom:12px;
+  border-radius:10px;
+  font-weight:900;
+  text-decoration:underline;
+}
+button{
+  width:100%;
+  margin-top:10px;
+  padding:12px;
+  font-size:16px;
+  border-radius:8px;
+  border:none;
+}
+.copyBtn{ background:#333; color:#fff; }
+.resetBtn{ background:#555; color:#fff; }
+.hint{
+  color:#bbb;
+  font-size:12px;
+  text-align:center;
+  margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<div class="title">送付枚数計算</div>
+
+<!-- 1ドル -->
+<div class="card">
+  <div class="label">1ドル（円）</div>
+  <input id="rate" type="number" step="0.0001" inputmode="decimal" placeholder="156.08">
+</div>
+
+<!-- ドル円リンク -->
+<a class="linkBtn" href="https://share.google/xdBkeEnQt0v6ryGRp" target="_blank" rel="noopener">ドル円相場</a>
+
+<!-- Last Price -->
+<div class="card">
+  <div class="label">Last Price（ドル）</div>
+  <input id="last" type="number" step="0.0000001" inputmode="decimal" placeholder="0.2">
+</div>
+
+<!-- UOST / HIRAM -->
+<a class="linkBtn" href="https://p2pb2b.com/trade/UOST_USDT/" target="_blank" rel="noopener">UOST</a>
+<a class="linkBtn" href="https://p2pb2b.com/trade/HIRAM_USDT/" target="_blank" rel="noopener">HIRAM</a>
+
+<!-- 円価格 -->
+<div class="result">
+  <div class="resultTitle">円価格</div>
+  <div class="resultValue" id="yenResult">¥0.00</div>
+</div>
+
+<!-- 購入額（カンマ自動挿入） -->
+<div class="card">
+  <div class="label">購入額（円）</div>
+  <input id="purchase" type="text" inputmode="numeric" placeholder="10,000">
+</div>
+
+<!-- 送付枚数 -->
+<div class="result">
+  <div class="resultTitle">送付枚数</div>
+  <div class="resultValue" id="sendResult">0</div>
+</div>
+
+<button class="copyBtn" id="copySend">送付枚数コピー</button>
+<button class="resetBtn" id="reset">リセット</button>
+
+<div class="hint">※ 入力はこの端末内に自動保存されます</div>
+
+</div>
+
+<script>
+const rate = document.getElementById("rate");
+const last = document.getElementById("last");
+const purchase = document.getElementById("purchase");
+const yenResult = document.getElementById("yenResult");
+const sendResult = document.getElementById("sendResult");
+
+function formatJPY(x){
+  if(!isFinite(x)) return "¥0.00";
+  return "¥" + x.toLocaleString("ja-JP",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function formatSend(x){
+  if(!isFinite(x)) return "0";
+  return x.toLocaleString("en-US",{maximumFractionDigits:8});
+}
+
+function calc(){
+  const r = parseFloat(rate.value);
+  const l = parseFloat(last.value);
+  const p = parseFloat((purchase.value || "").replace(/,/g,""));
+  const yen = (isFinite(r) && isFinite(l)) ? r*l : 0;
+  yenResult.textContent = formatJPY(yen);
+  const send = (isFinite(p) && yen>0) ? p/yen : 0;
+  sendResult.textContent = formatSend(send);
+  try{
+    localStorage.setItem("fxCalc_v6", JSON.stringify({
+      rate: rate.value,
+      last: last.value,
+      purchase: purchase.value
+    }));
+  }catch(e){}
+}
+
+/* 購入額：カンマ自動挿入 */
+purchase.addEventListener("input",()=>{
+  let value = purchase.value.replace(/,/g,"");
+  if(value !== "" && !isNaN(value)){
+    purchase.value = Number(value).toLocaleString();
+  }
+  calc();
+});
+
+/* 他は通常計算 */
+[rate,last].forEach(el=>{
+  el.addEventListener("input",calc);
+});
+
+/* リセット */
+document.getElementById("reset").addEventListener("click",()=>{
+  rate.value=""; last.value=""; purchase.value="";
+  try{ localStorage.removeItem("fxCalc_v6"); }catch(e){}
+  calc();
+});
+
+/* 🔥 コピー（新旧両対応） */
+document.getElementById("copySend").addEventListener("click", async ()=>{
+  const text = (sendResult.textContent || "").replace(/,/g,"");
+
+  // 1) 新方式（HTTPS環境）
+  try{
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      flashCopied();
+      return;
+    }
+  }catch(e){}
+
+  // 2) 旧方式フォールバック
+  try{
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    flashCopied();
+  }catch(e){
+    alert("コピーできなかった。送付枚数を長押ししてコピーしてね。");
+  }
+});
+
+/* コピー成功表示 */
+function flashCopied(){
+  const btn = document.getElementById("copySend");
+  const old = btn.textContent;
+  btn.textContent = "コピーしました";
+  setTimeout(()=>btn.textContent = old, 1000);
+}
+
+/* 保存データ読み込み */
+try{
+  const saved = JSON.parse(localStorage.getItem("fxCalc_v6") || "{}");
+  if(saved.rate != null) rate.value = saved.rate;
+  if(saved.last != null) last.value = saved.last;
+  if(saved.purchase != null) purchase.value = saved.purchase;
+}catch(e){}
+
+calc();
+</script>
+
+</body>
+</html>
